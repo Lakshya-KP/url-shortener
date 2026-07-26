@@ -1,4 +1,5 @@
-import jwt, { JwtPayload, SignOptions } from "jsonwebtoken";
+import jwt, { SignOptions } from "jsonwebtoken";
+import type { AccessTokenPayload, RefreshTokenPayload } from "../interfaces/jwt-payload.interface.js";
 import { env } from "../../config/env.js";
 
 
@@ -19,18 +20,18 @@ export class JwtService {
         );
     }
 
-    verifyAccessToken(token: string): JwtPayload {
+    verifyAccessToken(token: string): AccessTokenPayload {
         return jwt.verify(
             token,
             env.JWT_ACCESS_SECRET
-        ) as JwtPayload
+        ) as AccessTokenPayload
     }
 
-    verifyRefreshToken(token: string): JwtPayload {
+    verifyRefreshToken(token: string): RefreshTokenPayload {
         return jwt.verify(
             token,
             env.JWT_REFRESH_SECRET
-        ) as JwtPayload
+        ) as RefreshTokenPayload
     }
 }
 
