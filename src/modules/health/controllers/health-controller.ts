@@ -21,5 +21,4 @@ export class HealthController {
 
 }
 
-export const healthController =
-    new HealthController();
+export const healthController = new HealthController();
