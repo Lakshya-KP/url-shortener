@@ -1,12 +1,13 @@
 import { userRepository } from "../repositories/user.repository.js";
 import { prisma } from "../../../config/prisma.js";
 import { passwordService } from "../../../common/services/password.service.js";
+import { ConflictError } from "../../../common/errors/ConflictError.js";
 
 export class UserService {
     async create(name: string, email: string, password: string) {
         const existingUser = await userRepository.findByEmail(prisma, email);
         if (existingUser) {
-            throw new Error("User already exists");
+            throw new ConflictError("User already exists");
         }
 
         const hashedPassword = await passwordService.hash(password);
