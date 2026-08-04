@@ -13,10 +13,14 @@ services:
     region: oregon
     rootDir: backend
 
+    # --include=dev is required, not optional: NODE_ENV=production makes npm
+    # omit devDependencies, and typescript lives there — without it the build
+    # dies on `tsc: not found`.
+    #
     # migrate deploy runs here rather than at startup: the free plan has no
     # pre-deploy hook, and putting it in the start command would add schema work
     # to every cold start.
-    buildCommand: npm ci && npm run migrate:deploy && npm run build
+    buildCommand: npm ci --include=dev && npm run migrate:deploy && npm run build
     startCommand: npm start
 
     healthCheckPath: /health

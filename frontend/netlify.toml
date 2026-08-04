@@ -1,17 +1,24 @@
-# Netlify config for the Angular frontend. Lives at the repo root; `base` moves
-# Netlify into frontend/, and every other path here is relative to that.
+# Netlify config for the Angular frontend.
+#
+# This file lives in frontend/, not the repo root, because Netlify reads
+# netlify.toml from the site's *base directory*. With "Base directory" set to
+# `frontend` in the Netlify UI, a root-level netlify.toml is never read.
+#
+# There is deliberately no `base` key here — the UI already supplies it, and
+# setting it again would resolve to frontend/frontend. Every path below is
+# relative to frontend/.
 
 [build]
-  base = "frontend"
   command = "npm run build"
   publish = "dist/frontend/browser"
 
   # Skip the build when nothing under frontend/ changed, so backend-only commits
-  # don't burn Netlify build minutes. Exit 0 means "ignore this build".
+  # don't burn build minutes. Exit 0 means "ignore this build".
   #
-  # The `:/` pathspec prefix anchors both paths to the repository root, so this
-  # works regardless of the directory Netlify runs it from.
-  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- :/frontend :/netlify.toml"
+  # The `:/` pathspec prefix anchors the path to the repository root, so this
+  # works regardless of the directory Netlify runs it from. A bare `frontend`
+  # would resolve to frontend/frontend and silently skip every build.
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- :/frontend"
 
 [build.environment]
   NODE_VERSION = "22.12.0"
@@ -29,7 +36,7 @@
 # Replace the host with your own Render service URL.
 [[redirects]]
   from = "/api/v1/*"
-  to = "https://url-shortener-api.onrender.com/api/v1/:splat"
+  to = "https://url-shortener-gcc2.onrender.com/api/v1/:splat"
   status = 200
   force = true
 

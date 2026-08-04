@@ -132,7 +132,8 @@ analytics and any later edit to the destination.
 
 ## Deployment — Render (API) + Netlify (frontend)
 
-Config lives in [`render.yaml`](render.yaml) and [`netlify.toml`](netlify.toml).
+Config lives in [`render.yaml`](render.yaml) and
+[`frontend/netlify.toml`](frontend/netlify.toml).
 
 ### 1. Database
 
@@ -156,14 +157,34 @@ secrets, which you fill in through the dashboard:
 Render on first deploy. Don't rotate `CLICK_HASH_SALT` afterwards — it resets
 every unique-visitor count.
 
+If you configure the service by hand instead of using the blueprint, set **Root
+Directory** to `backend` and use:
+
+```
+Build:  npm ci --include=dev && npm run migrate:deploy && npm run build
+Start:  npm start
+```
+
+`--include=dev` is required. `NODE_ENV=production` makes npm skip
+devDependencies, and `typescript` lives there — without the flag the build fails
+with `tsc: not found`.
+
 Migrations run in the build command, not at startup, so a cold start doesn't
-pay for schema work.
+pay for schema work. That also means the database must exist and be reachable
+before the first deploy, or the build fails.
 
 ### 3. Netlify
 
-Create a site from the same repo; `netlify.toml` supplies the build settings.
-**Edit the Render hostname in the `/api/v1/*` redirect** before the first
-deploy.
+Create a site from the same repo and set **Base directory** to `frontend`.
+
+That setting is load-bearing: Netlify reads `netlify.toml` from the base
+directory, not the repository root, which is why the file lives in `frontend/`.
+Leave the base unset and the config is silently ignored — you get Netlify's
+auto-detected defaults instead, with no error to tell you.
+
+Everything else (build command, publish directory, Node version, redirects)
+comes from the file. **Edit the Render hostname in the `/api/v1/*` redirect**
+before the first deploy.
 
 That redirect is a rewrite (`status = 200`), not a 301. It matters: the browser
 only ever talks to the Netlify origin, so the refresh-token cookie stays
@@ -183,8 +204,8 @@ touches — no need to split this into two repositories.
 
 - Render uses `buildFilters` in `render.yaml`: it deploys on changes under
   `backend/**` and ignores `frontend/**`.
-- Netlify uses the `ignore` command in `netlify.toml`, which exits 0 (skip)
-  when nothing under `frontend/` changed.
+- Netlify uses the `ignore` command in `frontend/netlify.toml`, which exits 0
+  (skip) when nothing under `frontend/` changed.
 
 Both filters compare against the repository root. If you move directories
 around, update them together — a wrong path fails silently in the worst
