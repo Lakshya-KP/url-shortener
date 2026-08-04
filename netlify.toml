@@ -1,0 +1,59 @@
+# Netlify config for the Angular frontend. Lives at the repo root; `base` moves
+# Netlify into frontend/, and every other path here is relative to that.
+
+[build]
+  base = "frontend"
+  command = "npm run build"
+  publish = "dist/frontend/browser"
+
+  # Skip the build when nothing under frontend/ changed, so backend-only commits
+  # don't burn Netlify build minutes. Exit 0 means "ignore this build".
+  #
+  # The `:/` pathspec prefix anchors both paths to the repository root, so this
+  # works regardless of the directory Netlify runs it from.
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- :/frontend :/netlify.toml"
+
+[build.environment]
+  NODE_VERSION = "22.12.0"
+
+# --- Redirects are evaluated top to bottom; the first match wins. ---
+
+# Proxy API calls to Render instead of letting them fall through to the SPA
+# fallback below.
+#
+# status 200 makes this a rewrite, not a redirect: the browser only ever sees
+# the Netlify origin, so the refresh-token cookie stays first-party. Calling
+# Render directly would make it a third-party cookie, which Safari and Firefox
+# block by default — sessions would silently stop surviving a page reload.
+#
+# Replace the host with your own Render service URL.
+[[redirects]]
+  from = "/api/v1/*"
+  to = "https://url-shortener-api.onrender.com/api/v1/:splat"
+  status = 200
+  force = true
+
+# SPA fallback. Must come last — Angular owns client-side routes such as
+# /unlock/:shortCode, which have no file on disk.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+# Angular content-hashes its JS and CSS filenames, so those can be cached
+# forever. index.html must not be, or browsers pin to a stale build after every
+# deploy.
+[[headers]]
+  for = "/*.js"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/*.css"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "no-cache"

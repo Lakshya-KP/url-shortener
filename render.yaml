@@ -1,0 +1,85 @@
+# Render Blueprint. Point Render at this repo and it reads this file, or set the
+# same values by hand in the dashboard.
+#
+# There is no database service here on purpose: Render offers PostgreSQL, not
+# MySQL. Provision MySQL with a separate host (Aiven, Clever Cloud, TiDB Cloud,
+# Railway) and paste its connection string into DATABASE_URL below.
+
+services:
+  - type: web
+    name: url-shortener-api
+    runtime: node
+    plan: free
+    region: oregon
+    rootDir: backend
+
+    # migrate deploy runs here rather than at startup: the free plan has no
+    # pre-deploy hook, and putting it in the start command would add schema work
+    # to every cold start.
+    buildCommand: npm ci && npm run migrate:deploy && npm run build
+    startCommand: npm start
+
+    healthCheckPath: /health
+
+    # Only auto-deploy when backend code actually changed. Without this, every
+    # frontend commit would trigger a pointless API rebuild — and on the free
+    # plan, a redeploy means another cold start for anyone clicking a link.
+    # Paths are relative to the repository root.
+    buildFilters:
+      paths:
+        - backend/**
+        - render.yaml
+      ignoredPaths:
+        - frontend/**
+        - README.md
+
+    envVars:
+      - key: NODE_VERSION
+        value: 22.12.0
+
+      - key: NODE_ENV
+        value: production
+
+      # Render supplies PORT; the app reads it.
+      - key: PORT
+        value: 10000
+
+      # Set in the dashboard — never commit a connection string.
+      - key: DATABASE_URL
+        sync: false
+
+      # Where short links are served from. Must match this service's public URL
+      # (or your custom domain), since it is what shortUrl is built against.
+      - key: BASE_URL
+        sync: false
+
+      # The Netlify site URL. Used both as the allowed CORS origin and as the
+      # host of the /unlock/:shortCode interstitial.
+      - key: CORS_ORIGIN
+        sync: false
+
+      # Render's proxy is one hop; the Netlify rewrite in front of the API adds
+      # a second. See TRUST_PROXY_HOPS in backend/.env.example.
+      - key: TRUST_PROXY_HOPS
+        value: 2
+
+      - key: ACCESS_TOKEN_EXPIRY
+        value: 15m
+
+      - key: REFRESH_TOKEN_EXPIRY
+        value: 7d
+
+      - key: SHORT_CODE_LENGTH
+        value: 7
+
+      # generateValue makes Render mint a random secret on first deploy.
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+
+      # Rotating this resets every unique-visitor count, so let Render generate
+      # it once and leave it alone.
+      - key: CLICK_HASH_SALT
+        generateValue: true

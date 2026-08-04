@@ -1,0 +1,138 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+model User {
+  id Int @id @default(autoincrement())
+
+  name String
+
+  email String @unique
+
+  password String
+
+  role Role @default(USER)
+
+  createdAt DateTime @default(now())
+
+  updatedAt DateTime @updatedAt
+
+  refreshTokens RefreshToken[]
+
+  urls Url[]
+}
+
+model RefreshToken {
+  id Int @id @default(autoincrement())
+
+  // SHA-256 hex digest of the JWT, never the JWT itself. A raw token does not
+  // fit MySQL's default VARCHAR(191) unique index, and a leaked table should
+  // not hand out usable sessions.
+  tokenHash String @unique @db.Char(64)
+
+  userId Int
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  expiresAt DateTime
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Url {
+  id Int @id @default(autoincrement())
+
+  shortCode String @db.VarChar(64)
+
+  originalUrl String @db.Text
+
+  title String? @db.VarChar(255)
+
+  // bcrypt hash when the link is password protected, null otherwise
+  passwordHash String? @db.VarChar(255)
+
+  expiresAt DateTime?
+
+  isActive Boolean @default(true)
+
+  // Denormalised so link lists never have to aggregate the Click table.
+  clickCount Int @default(0)
+
+  lastClickedAt DateTime?
+
+  userId Int
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  updatedAt DateTime @updatedAt
+
+  clicks Click[]
+
+  @@unique([shortCode])
+  @@index([userId, createdAt])
+  @@index([userId, isActive])
+  @@index([expiresAt])
+}
+
+enum DeviceType {
+  DESKTOP
+  MOBILE
+  TABLET
+  BOT
+  UNKNOWN
+}
+
+model Click {
+  id Int @id @default(autoincrement())
+
+  urlId Int
+
+  url Url @relation(fields: [urlId], references: [id], onDelete: Cascade)
+
+  // SHA-256 of (ip + CLICK_HASH_SALT). Lets us count unique visitors without
+  // storing raw addresses.
+  ipHash String? @db.Char(64)
+
+  country String? @db.VarChar(2)
+
+  region String? @db.VarChar(64)
+
+  city String? @db.VarChar(128)
+
+  referrer String? @db.VarChar(512)
+
+  referrerHost String? @db.VarChar(255)
+
+  userAgent String? @db.VarChar(512)
+
+  browser String? @db.VarChar(64)
+
+  os String? @db.VarChar(64)
+
+  deviceType DeviceType @default(UNKNOWN)
+
+  createdAt DateTime @default(now())
+
+  @@index([urlId, createdAt])
+  @@index([urlId, country])
+  @@index([urlId, deviceType])
+  @@index([urlId, browser])
+  @@index([urlId, os])
+  @@index([urlId, referrerHost])
+  @@index([urlId, ipHash])
+}
