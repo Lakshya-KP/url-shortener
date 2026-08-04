@@ -10,7 +10,13 @@ const envSchema = z.object({
 
     PORT: z.coerce.number(),
 
+    // Pooled connection (Supabase/Supavisor port 6543) used for queries.
     DATABASE_URL: z.string(),
+
+    // Direct connection (port 5432). Prisma Migrate needs a real session, so
+    // DDL cannot go through a transaction-mode pooler. Falls back to
+    // DATABASE_URL when the two are the same, as with plain local Postgres.
+    DIRECT_URL: z.string().optional(),
 
     JWT_ACCESS_SECRET: z.string(),
 

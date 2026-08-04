@@ -204,10 +204,28 @@ export class UrlService {
         const where: Prisma.UrlWhereInput = { userId };
 
         if (query.search) {
+            // `mode: insensitive` is required on PostgreSQL, which compares
+            // case-sensitively by default. MySQL's ci collation did this
+            // implicitly.
             where.OR = [
-                { title: { contains: query.search } },
-                { shortCode: { contains: query.search } },
-                { originalUrl: { contains: query.search } },
+                {
+                    title: {
+                        contains: query.search,
+                        mode: "insensitive",
+                    },
+                },
+                {
+                    shortCode: {
+                        contains: query.search,
+                        mode: "insensitive",
+                    },
+                },
+                {
+                    originalUrl: {
+                        contains: query.search,
+                        mode: "insensitive",
+                    },
+                },
             ];
         }
 

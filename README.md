@@ -1,6 +1,6 @@
 # URL Shortener
 
-Express 5 + TypeScript + Prisma (MySQL) API with an Angular 20 frontend.
+Express 5 + TypeScript + Prisma (PostgreSQL) API with an Angular 20 frontend.
 
 ```
 url-shortener/
@@ -16,10 +16,23 @@ url-shortener/
 
 ## Setup
 
+A local Postgres, if you don't want to develop against Supabase directly:
+
+```bash
+docker run --name url-shortener-pg \
+  -e POSTGRES_PASSWORD=password \
+  -e POSTGRES_DB=url_shortener \
+  -p 5432:5432 \
+  -v url-shortener-pg-data:/var/lib/postgresql/data \
+  -d postgres:16
+```
+
+Then:
+
 ```bash
 # API
 cd backend
-cp .env.example .env          # then set DATABASE_URL and the secrets
+cp .env.example .env          # set DATABASE_URL, DIRECT_URL and the secrets
 npm install
 npx prisma migrate deploy     # or `npx prisma migrate dev` while developing
 npm run dev                   # http://localhost:3000
@@ -135,12 +148,23 @@ analytics and any later edit to the destination.
 Config lives in [`render.yaml`](render.yaml) and
 [`frontend/netlify.toml`](frontend/netlify.toml).
 
-### 1. Database
+### 1. Database — Supabase
 
-Render has no managed MySQL, so provision it elsewhere — Aiven, Clever Cloud,
-TiDB Cloud and Railway all have usable free or cheap tiers. Take the connection
-string; most managed hosts require TLS, which usually means appending
-`?sslaccept=strict` (or the host's documented equivalent) to `DATABASE_URL`.
+Create a Supabase project and open **Project Settings → Database**. You need
+both connection strings, because Prisma uses them for different jobs:
+
+| Variable | Port | Used for |
+| --- | --- | --- |
+| `DATABASE_URL` | 6543 (pooler) | Runtime queries. Append `?pgbouncer=true` |
+| `DIRECT_URL` | 5432 (direct) | Prisma Migrate — DDL needs a real session |
+
+`?pgbouncer=true` is not optional. Supabase's pooler runs in transaction mode,
+where prepared statements don't survive between queries; without the flag you
+get intermittent `prepared statement "s0" already exists` errors under load —
+the kind that pass every test and fail in production.
+
+Prisma refuses to start if `DIRECT_URL` is declared but unset, so set both even
+when they point at the same server.
 
 ### 2. Render
 
@@ -149,7 +173,8 @@ secrets, which you fill in through the dashboard:
 
 | Variable | Value |
 | --- | --- |
-| `DATABASE_URL` | Your MySQL connection string |
+| `DATABASE_URL` | Supabase pooler URL (port 6543, `?pgbouncer=true`) |
+| `DIRECT_URL` | Supabase direct URL (port 5432) |
 | `BASE_URL` | `https://<your-service>.onrender.com` — short links are built from this |
 | `CORS_ORIGIN` | `https://<your-site>.netlify.app` — also hosts the unlock page |
 

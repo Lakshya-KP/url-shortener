@@ -131,9 +131,20 @@ export class UserService {
         const where: Prisma.UserWhereInput = {};
 
         if (query.search) {
+            // PostgreSQL compares case-sensitively by default.
             where.OR = [
-                { name: { contains: query.search } },
-                { email: { contains: query.search } },
+                {
+                    name: {
+                        contains: query.search,
+                        mode: "insensitive",
+                    },
+                },
+                {
+                    email: {
+                        contains: query.search,
+                        mode: "insensitive",
+                    },
+                },
             ];
         }
 

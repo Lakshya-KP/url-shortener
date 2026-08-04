@@ -3,8 +3,14 @@ generator client {
 }
 
 datasource db {
-  provider = "mysql"
-  url      = env("DATABASE_URL")
+  provider = "postgresql"
+
+  // Supabase's pooler (Supavisor, port 6543). Used for normal queries.
+  url = env("DATABASE_URL")
+
+  // Direct connection (port 5432). Prisma Migrate needs a real session —
+  // it cannot run DDL through a transaction-mode pooler.
+  directUrl = env("DIRECT_URL")
 }
 
 enum Role {
@@ -35,10 +41,12 @@ model User {
 model RefreshToken {
   id Int @id @default(autoincrement())
 
-  // SHA-256 hex digest of the JWT, never the JWT itself. A raw token does not
-  // fit MySQL's default VARCHAR(191) unique index, and a leaked table should
+  // SHA-256 hex digest of the JWT, never the JWT itself — a leaked table should
   // not hand out usable sessions.
-  tokenHash String @unique @db.Char(64)
+  //
+  // VarChar, not Char: PostgreSQL blank-pads char(n) to its full width, which
+  // makes equality comparisons depend on trailing whitespace.
+  tokenHash String @unique @db.VarChar(64)
 
   userId Int
 
@@ -106,7 +114,7 @@ model Click {
 
   // SHA-256 of (ip + CLICK_HASH_SALT). Lets us count unique visitors without
   // storing raw addresses.
-  ipHash String? @db.Char(64)
+  ipHash String? @db.VarChar(64)
 
   country String? @db.VarChar(2)
 

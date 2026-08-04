@@ -96,10 +96,11 @@ export class AnalyticsService {
 
         const cursor = new Date(since);
 
+        // UTC, to match formatBucket — see the note there.
         if (granularity === "hour") {
-            cursor.setMinutes(0, 0, 0);
+            cursor.setUTCMinutes(0, 0, 0);
         } else {
-            cursor.setHours(0, 0, 0, 0);
+            cursor.setUTCHours(0, 0, 0, 0);
         }
 
         const end = Date.now();
@@ -130,8 +131,13 @@ export class AnalyticsService {
     }
 
     /**
-     * Mirrors MySQL's DATE_FORMAT output. Both sides use the database server's
-     * local time, so the strings line up.
+     * Mirrors the to_char() output in ClickRepository.
+     *
+     * Must be UTC. Prisma stores DateTime as timestamp(3) holding UTC, and
+     * to_char formats that stored value verbatim — so a local-time reader here
+     * would generate bucket keys that never match the ones coming back from the
+     * database, and every real click would be silently replaced by a zero.
+     * Invisible on a UTC server, wrong everywhere else.
      */
     private formatBucket(
         date: Date,
@@ -142,13 +148,13 @@ export class AnalyticsService {
             String(value).padStart(2, "0");
 
         const day = [
-            date.getFullYear(),
-            pad(date.getMonth() + 1),
-            pad(date.getDate()),
+            date.getUTCFullYear(),
+            pad(date.getUTCMonth() + 1),
+            pad(date.getUTCDate()),
         ].join("-");
 
         return granularity === "hour"
-            ? `${day} ${pad(date.getHours())}:00:00`
+            ? `${day} ${pad(date.getUTCHours())}:00:00`
             : day;
 
     }

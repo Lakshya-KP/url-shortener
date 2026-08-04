@@ -44,10 +44,24 @@ interface RawBreakdown {
     clicks: bigint | number;
 }
 
+/**
+ * PostgreSQL to_char patterns. These must produce exactly the same string as
+ * AnalyticsService.formatBucket, or filled-in zero buckets will not line up
+ * with the rows that came back.
+ */
 const BUCKET_FORMAT: Record<Granularity, string> = {
-    hour: "%Y-%m-%d %H:00:00",
-    day: "%Y-%m-%d",
+    hour: "YYYY-MM-DD HH24:00:00",
+    day: "YYYY-MM-DD",
 };
+
+/**
+ * PostgreSQL folds unquoted identifiers to lower case, and Prisma creates its
+ * tables and columns in the exact case the schema declares. Every camelCase
+ * name therefore has to be double-quoted in raw SQL.
+ */
+function column(name: string): Prisma.Sql {
+    return Prisma.raw(`"${name}"`);
+}
 
 export class ClickRepository {
 
@@ -74,13 +88,13 @@ export class ClickRepository {
         const rows = await db.$queryRaw<
             { uniqueVisitors: bigint | number }[]
         >`
-            SELECT COUNT(DISTINCT ipHash) AS uniqueVisitors
-            FROM \`Click\`
-            WHERE urlId = ${urlId}
-              AND ipHash IS NOT NULL
+            SELECT COUNT(DISTINCT "ipHash") AS "uniqueVisitors"
+            FROM "Click"
+            WHERE "urlId" = ${urlId}
+              AND "ipHash" IS NOT NULL
               ${
                   since
-                      ? Prisma.sql`AND createdAt >= ${since}`
+                      ? Prisma.sql`AND "createdAt" >= ${since}`
                       : Prisma.empty
               }
         `;
@@ -100,12 +114,12 @@ export class ClickRepository {
 
         const rows = await db.$queryRaw<RawBucket[]>`
             SELECT
-                DATE_FORMAT(createdAt, ${format}) AS bucket,
+                to_char("createdAt", ${format}) AS bucket,
                 COUNT(*) AS clicks,
-                COUNT(DISTINCT ipHash) AS uniqueClicks
-            FROM \`Click\`
-            WHERE urlId = ${urlId}
-              AND createdAt >= ${since}
+                COUNT(DISTINCT "ipHash") AS "uniqueClicks"
+            FROM "Click"
+            WHERE "urlId" = ${urlId}
+              AND "createdAt" >= ${since}
             GROUP BY bucket
             ORDER BY bucket ASC
         `;
@@ -125,13 +139,13 @@ export class ClickRepository {
 
         const rows = await db.$queryRaw<RawBucket[]>`
             SELECT
-                DATE_FORMAT(c.createdAt, ${format}) AS bucket,
+                to_char(c."createdAt", ${format}) AS bucket,
                 COUNT(*) AS clicks,
-                COUNT(DISTINCT c.ipHash) AS uniqueClicks
-            FROM \`Click\` c
-            INNER JOIN \`Url\` u ON u.id = c.urlId
-            WHERE u.userId = ${userId}
-              AND c.createdAt >= ${since}
+                COUNT(DISTINCT c."ipHash") AS "uniqueClicks"
+            FROM "Click" c
+            INNER JOIN "Url" u ON u.id = c."urlId"
+            WHERE u."userId" = ${userId}
+              AND c."createdAt" >= ${since}
             GROUP BY bucket
             ORDER BY bucket ASC
         `;
@@ -147,25 +161,20 @@ export class ClickRepository {
         limit: number,
     ) {
 
-        const column = Prisma.raw(
-            BREAKDOWN_COLUMNS[dimension],
-        );
+        const col = column(BREAKDOWN_COLUMNS[dimension]);
 
         const rows = await db.$queryRaw<RawBreakdown[]>`
             SELECT
-                ${column} AS value,
+                ${col}::text AS value,
                 COUNT(*) AS clicks
-            FROM \`Click\`
-            WHERE urlId = ${urlId}
-            GROUP BY ${column}
+            FROM "Click"
+            WHERE "urlId" = ${urlId}
+            GROUP BY ${col}
             ORDER BY clicks DESC
             LIMIT ${limit}
         `;
 
-        return rows.map((row) => ({
-            value: row.value ?? "unknown",
-            clicks: Number(row.clicks),
-        }));
+        return rows.map(toBreakdown);
 
     }
 
@@ -176,26 +185,23 @@ export class ClickRepository {
         limit: number,
     ) {
 
-        const column = Prisma.raw(
-            `c.${BREAKDOWN_COLUMNS[dimension]}`,
+        const col = Prisma.raw(
+            `c."${BREAKDOWN_COLUMNS[dimension]}"`,
         );
 
         const rows = await db.$queryRaw<RawBreakdown[]>`
             SELECT
-                ${column} AS value,
+                ${col}::text AS value,
                 COUNT(*) AS clicks
-            FROM \`Click\` c
-            INNER JOIN \`Url\` u ON u.id = c.urlId
-            WHERE u.userId = ${userId}
-            GROUP BY ${column}
+            FROM "Click" c
+            INNER JOIN "Url" u ON u.id = c."urlId"
+            WHERE u."userId" = ${userId}
+            GROUP BY ${col}
             ORDER BY clicks DESC
             LIMIT ${limit}
         `;
 
-        return rows.map((row) => ({
-            value: row.value ?? "unknown",
-            clicks: Number(row.clicks),
-        }));
+        return rows.map(toBreakdown);
 
     }
 
@@ -229,11 +235,11 @@ export class ClickRepository {
         const rows = await db.$queryRaw<
             { uniqueVisitors: bigint | number }[]
         >`
-            SELECT COUNT(DISTINCT c.ipHash) AS uniqueVisitors
-            FROM \`Click\` c
-            INNER JOIN \`Url\` u ON u.id = c.urlId
-            WHERE u.userId = ${userId}
-              AND c.ipHash IS NOT NULL
+            SELECT COUNT(DISTINCT c."ipHash") AS "uniqueVisitors"
+            FROM "Click" c
+            INNER JOIN "Url" u ON u.id = c."urlId"
+            WHERE u."userId" = ${userId}
+              AND c."ipHash" IS NOT NULL
         `;
 
         return Number(rows[0]?.uniqueVisitors ?? 0);
@@ -247,6 +253,13 @@ function toBucket(row: RawBucket) {
         bucket: row.bucket,
         clicks: Number(row.clicks),
         uniqueClicks: Number(row.uniqueClicks),
+    };
+}
+
+function toBreakdown(row: RawBreakdown) {
+    return {
+        value: row.value ?? "unknown",
+        clicks: Number(row.clicks),
     };
 }
 

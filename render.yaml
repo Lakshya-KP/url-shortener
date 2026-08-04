@@ -1,9 +1,9 @@
 # Render Blueprint. Point Render at this repo and it reads this file, or set the
 # same values by hand in the dashboard.
 #
-# There is no database service here on purpose: Render offers PostgreSQL, not
-# MySQL. Provision MySQL with a separate host (Aiven, Clever Cloud, TiDB Cloud,
-# Railway) and paste its connection string into DATABASE_URL below.
+# There is no database service here on purpose — Postgres is hosted on Supabase.
+# Copy both connection strings from Supabase (Project Settings > Database) into
+# DATABASE_URL and DIRECT_URL below.
 
 services:
   - type: web
@@ -49,7 +49,14 @@ services:
         value: 10000
 
       # Set in the dashboard — never commit a connection string.
+      #
+      # DATABASE_URL: Supabase pooler, port 6543, with ?pgbouncer=true
+      # DIRECT_URL:   Supabase direct, port 5432 — Prisma Migrate needs a real
+      #               session and cannot run DDL through the pooler.
       - key: DATABASE_URL
+        sync: false
+
+      - key: DIRECT_URL
         sync: false
 
       # Where short links are served from. Must match this service's public URL
